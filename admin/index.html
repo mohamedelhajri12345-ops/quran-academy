@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة إدارة أكاديمية القرآن</title>
+<style>
+  :root{--emerald:#075B46;--navy:#142C3C;--ivory:#F7F3E9;--gold:#C9A45C;--teal:#70A99A;--line:#E2D9C9}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Tajawal",system-ui,"Segoe UI",sans-serif;background:var(--ivory);color:var(--navy)}
+  header{background:var(--emerald);color:#fff;padding:18px 24px;display:flex;align-items:center;gap:14px}
+  header h1{font-size:18px;margin:0;font-weight:700}
+  header .badge{margin-inline-start:auto;background:rgba(255,255,255,.15);padding:6px 12px;border-radius:999px;font-size:12px}
+  main{max-width:1080px;margin:24px auto;padding:0 18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  label{display:block;font-size:13px;margin:10px 0 6px;color:#5A5750}
+  input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+  textarea{min-height:90px;resize:vertical}
+  button{background:var(--emerald);color:#fff;border:0;padding:11px 18px;border-radius:999px;font:inherit;font-weight:700;cursor:pointer}
+  button.ghost{background:transparent;color:var(--emerald);border:1.5px solid var(--emerald)}
+  button.gold{background:var(--gold);color:var(--navy)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line)}
+  .muted{color:#6B6862;font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pill{background:#EFE9DC;border-radius:999px;padding:4px 10px;font-size:12px}
+  .hidden{display:none}
+  .ok{color:#075B46}.err{color:#B3121F}
+</style>
+</head>
+<body>
+<header>
+  <h1>لوحة إدارة أكاديمية القرآن</h1>
+  <span class="badge" id="status">غير متصل</span>
+</header>
+
+<main>
+  <section class="card" id="setup">
+    <h2 style="margin-top:0;font-size:16px">الاتصال بقاعدة البيانات</h2>
+    <p class="muted">أدخل عنوان مشروع Supabase والمفتاح العام. يُحفظ محلياً في هذا المتصفح فقط.</p>
+    <div class="grid">
+      <div><label>Supabase URL</label><input id="url" placeholder="https://xxxx.supabase.co"></div>
+      <div><label>Anon key</label><input id="key" placeholder="eyJhbGciOi..."></div>
+      <div><label>بريد المدير</label><input id="email" type="email" placeholder="admin@example.com"></div>
+      <div><label>كلمة المرور</label><input id="pass" type="password"></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button onclick="login()">تسجيل الدخول</button>
+      <button class="ghost" onclick="saveConfig()">حفظ الإعدادات</button>
+      <span id="loginMsg" class="muted"></span>
+    </div>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px">إحصاءات</h2>
+      <div class="grid" id="stats"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px">إضافة درس</h2>
+      <div class="grid">
+        <div><label>المسار</label>
+          <select id="track">
+            <option value="reading">تعليم القراءة</option>
+            <option value="tajweed">تعليم التجويد</option>
+            <option value="memorization">حفظ القرآن</option>
+            <option value="understanding">فهم القرآن</option>
+          </select>
+        </div>
+        <div><label>العنوان</label><input id="title" placeholder="عنوان الدرس"></div>
+        <div><label>الملخص</label><input id="summary" placeholder="سطر واحد"></div>
+      </div>
+      <label>الشرح (فقرة لكل سطر)</label>
+      <textarea id="explain" placeholder="الفقرة الأولى&#10;الفقرة الثانية"></textarea>
+      <label>مراجع قرآنية (سورة:آية في كل سطر)</label>
+      <textarea id="refs" placeholder="1:7&#10;112:2"></textarea>
+      <div class="row" style="margin-top:12px">
+        <label style="margin:0"><input type="checkbox" id="publish" style="width:auto"> نشر مباشر</label>
+        <button onclick="addLesson()">حفظ الدرس</button>
+        <span id="lessonMsg" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px">الدروس</h2>
+      <table>
+        <thead><tr><th>العنوان</th><th>المسار</th><th>الحالة</th><th>إجراء</th></tr></thead>
+        <tbody id="lessons"></tbody>
+      </table>
+      <p class="muted">التعديل والنشر يتمان دون تحديث التطبيق: التطبيق يقرأ المحتوى المنشور من قاعدة البيانات.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+const cfg = {
+  url: localStorage.getItem('sb_url') || '',
+  key: localStorage.getItem('sb_key') || ''
+};
+let token = null;
+
+function saveConfig(){
+  cfg.url = document.getElementById('url').value.trim();
+  cfg.key = document.getElementById('key').value.trim();
+  localStorage.setItem('sb_url', cfg.url);
+  localStorage.setItem('sb_key', cfg.key);
+  document.getElementById('loginMsg').textContent = 'تم حفظ الإعدادات';
+}
+
+async function login(){
+  saveConfig();
+  const email = document.getElementById('email').value.trim();
+  const pass = document.getElementById('pass').value;
+  const msg = document.getElementById('loginMsg');
+  try{
+    const res = await fetch(cfg.url + '/auth/v1/token?grant_type=password', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':cfg.key},
+      body: JSON.stringify({email, password: pass})
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error_description || data.msg || 'فشل تسجيل الدخول');
+    token = data.access_token;
+    msg.innerHTML = '<span class="ok">تم تسجيل الدخول</span>';
+    document.getElementById('status').textContent = email;
+    document.getElementById('setup').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    loadStats(); loadLessons();
+  }catch(e){
+    msg.innerHTML = '<span class="err">' + e.message + '</span>';
+  }
+}
+
+async function api(path, options={}){
+  const res = await fetch(cfg.url + '/rest/v1/' + path, {
+    ...options,
+    headers:{
+      'apikey': cfg.key,
+      'Authorization': 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation',
+      ...(options.headers||{})
+    }
+  });
+  if(!res.ok) throw new Error((await res.text()) || 'خطأ في الطلب');
+  return res.status === 204 ? null : res.json();
+}
+
+async function loadStats(){
+  const box = document.getElementById('stats');
+  try{
+    const [courses, lessons, users] = await Promise.all([
+      api('courses?select=id'),
+      api('lessons?select=id'),
+      api('profiles?select=id')
+    ]);
+    box.innerHTML = `
+      <div class="pill">المسارات: ${courses.length}</div>
+      <div class="pill">الدروس: ${lessons.length}</div>
+      <div class="pill">المستخدمون: ${users.length}</div>`;
+  }catch(e){ box.innerHTML = '<span class="err">' + e.message + '</span>'; }
+}
+
+async function loadLessons(){
+  const body = document.getElementById('lessons');
+  try{
+    const rows = await api('lessons?select=id,title_ar,track,is_published&order=sort_order');
+    body.innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.title_ar}</td>
+        <td>${r.track}</td>
+        <td>${r.is_published ? 'منشور' : 'مسودة'}</td>
+        <td><button class="gold" onclick="toggle('${r.id}', ${!r.is_published})">${r.is_published ? 'إخفاء' : 'نشر'}</button></td>
+      </tr>`).join('');
+  }catch(e){ body.innerHTML = '<tr><td colspan="4" class="err">' + e.message + '</td></tr>'; }
+}
+
+async function toggle(id, publish){
+  try{
+    await api('lessons?id=eq.' + id, {method:'PATCH', body: JSON.stringify({is_published: publish})});
+    loadLessons(); loadStats();
+  }catch(e){ alert(e.message); }
+}
+
+async function addLesson(){
+  const msg = document.getElementById('lessonMsg');
+  try{
+    const track = document.getElementById('track').value;
+    const title = document.getElementById('title').value.trim();
+    if(!title) throw new Error('العنوان مطلوب');
+    const slug = 'lesson-' + Date.now();
+    const courseRows = await api('courses?select=id&track=eq.' + track + '&limit=1');
+    let courseId = courseRows[0]?.id;
+    if(!courseId){
+      const created = await api('courses', {method:'POST', body: JSON.stringify({
+        slug: 'course-' + track, title_ar: track, track, is_published: true
+      })});
+      courseId = created[0].id;
+    }
+    const paragraphs = document.getElementById('explain').value.split('\n').map(s=>s.trim()).filter(Boolean);
+    const created = await api('lessons', {method:'POST', body: JSON.stringify({
+      course_id: courseId, slug, title_ar: title,
+      summary_ar: document.getElementById('summary').value.trim(),
+      explanation_ar: paragraphs,
+      is_published: document.getElementById('publish').checked
+    })});
+    const lessonId = created[0].id;
+    const refs = document.getElementById('refs').value.split('\n').map(s=>s.trim()).filter(Boolean).map(line=>{
+      const [surah, ayah] = line.split(':').map(Number);
+      return {lesson_id: lessonId, surah, ayah};
+    }).filter(r => r.surah >= 1 && r.surah <= 114 && r.ayah >= 1);
+    if(refs.length) await api('quran_refs', {method:'POST', body: JSON.stringify(refs)});
+    msg.innerHTML = '<span class="ok">تم حفظ الدرس</span>';
+    document.getElementById('title').value = '';
+    document.getElementById('summary').value = '';
+    document.getElementById('explain').value = '';
+    document.getElementById('refs').value = '';
+    loadLessons(); loadStats();
+  }catch(e){ msg.innerHTML = '<span class="err">' + e.message + '</span>'; }
+}
+
+document.getElementById('url').value = cfg.url;
+document.getElementById('key').value = cfg.key;
+</script>
+</body>
+</html>

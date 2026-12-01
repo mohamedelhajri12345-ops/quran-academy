@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="emerald">#075B46</color>
+    <color name="navy">#142C3C</color>
+    <color name="ivory">#F7F3E9</color>
+    <color name="gold">#C9A45C</color>
+    <color name="teal">#70A99A</color>
+    <color name="white">#FFFFFF</color>
+</resources>

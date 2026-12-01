@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">أكاديمية القرآن</string>
+
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_academy">الأكاديمية</string>
+    <string name="nav_mushaf">المصحف</string>
+    <string name="nav_learning">تعلمي</string>
+    <string name="nav_account">حسابي</string>
+
+    <string name="greeting_morning">صباح الخير</string>
+    <string name="greeting_evening">مساء الخير</string>
+    <string name="daily_goal">هدف اليوم</string>
+    <string name="continue_learning">متابعة التعلم</string>
+    <string name="daily_lesson">درس اليوم</string>
+    <string name="memorization_target">ورد الحفظ</string>
+    <string name="revision_reminder">تذكير المراجعة</string>
+    <string name="progress">التقدم</string>
+    <string name="weekly_activity">نشاط الأسبوع</string>
+    <string name="recent_lessons">آخر الدروس</string>
+    <string name="quick_read">المصحف</string>
+    <string name="quick_listen">الاستماع</string>
+    <string name="achievements">الإنجازات</string>
+</resources>
