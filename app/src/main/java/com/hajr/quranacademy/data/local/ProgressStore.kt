@@ -176,12 +176,12 @@ class ProgressStore(private val context: Context) {
         dailyMinutes: Int
     ) {
         context.dataStore.edit { p ->
-            p[AGE_GROUP] = ageGroup
-            p[READING_LEVEL] = readingLevel
-            p[GOALS] = goals.toSet()
-            p[METHODS] = methods.toSet()
-            p[DAILY_MINUTES] = dailyMinutes
-            p[ONBOARDED] = true
+            p[Keys.AGE_GROUP] = ageGroup
+            p[Keys.READING_LEVEL] = readingLevel
+            p[Keys.GOALS] = goals.toSet()
+            p[Keys.METHODS] = methods.toSet()
+            p[Keys.DAILY_MINUTES] = dailyMinutes
+            p[Keys.ONBOARDED] = true
         }
     }
 }
