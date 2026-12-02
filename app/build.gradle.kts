@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -43,7 +45,7 @@ android {
 
     defaultConfig {
         val sbFile = rootProject.file("supabase.properties")
-        val sbProps = java.util.Properties().apply {
+        val sbProps = Properties().apply {
             if (sbFile.exists()) sbFile.inputStream().use { load(it) }
         }
         val sbUrl = (project.findProperty("SUPABASE_URL") as String?)
