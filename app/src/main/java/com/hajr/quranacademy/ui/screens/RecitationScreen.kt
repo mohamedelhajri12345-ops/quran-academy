@@ -117,6 +117,10 @@ fun RecitationScreen(container: AppContainer, navController: NavController) {
         }
     }
 
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) beginRecording() else report("بدون إذن الميكروفون ما نقدرش نسجل تلاوتك", error = true)
+    }
+
     fun requestAndRecord() {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (granted) beginRecording() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -139,10 +143,6 @@ fun RecitationScreen(container: AppContainer, navController: NavController) {
             recordFile = null
             report("تعذر حفظ التسجيل: ${e.message ?: "جرّب مرة أخرى"}", error = true)
         }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) beginRecording() else report("بدون إذن الميكروفون ما نقدرش نسجل تلاوتك", error = true)
     }
 
     fun playUserRecording() {
