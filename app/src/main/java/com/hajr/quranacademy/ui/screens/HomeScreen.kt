@@ -30,6 +30,7 @@ import com.hajr.quranacademy.data.model.UserProfile
 import com.hajr.quranacademy.ui.components.RoundedCard
 import com.hajr.quranacademy.ui.components.SectionTitle
 import com.hajr.quranacademy.ui.navigation.Routes
+import com.hajr.quranacademy.ui.navigation.Tab
 import com.hajr.quranacademy.ui.theme.Palette
 import java.time.Instant
 import java.time.LocalDate
@@ -140,12 +141,12 @@ fun HomeScreen(container: AppContainer, navController: NavController) {
             val tracks = listOf(
                 TrackCard("تعليم القراءة", "من الحروف إلى الآيات", Icons.Outlined.MenuBook, Tab.Academy.route),
                 TrackCard("أكاديمية التجويد", "أحكام التلاوة", Icons.Outlined.GraphicEq, Tab.Academy.route),
-                TrackCard("حفظ القرآن", "خطة حفظ ومراجعة", Routes.MEMORIZATION, Icons.Outlined.BookmarkAdd),
-                TrackCard("فهم القرآن", "المفردات والمعاني", Routes.UNDERSTANDING, Icons.Outlined.ManageSearch),
-                TrackCard("الاستماع والتلقين", "تلاوات معتمدة", Routes.LISTENING, Icons.Outlined.Headphones),
-                TrackCard("مختبر الكتابة", "تدريب الكتابة", Routes.LAB, Icons.Outlined.Draw),
-                TrackCard("الإملاء القرآني", "اكتب ما تسمع", Routes.DICTATION, Icons.Outlined.HeadsetMic),
-                TrackCard("اختبارات القرآن", "قيّم مستواك", Routes.quiz("reading"), Icons.Outlined.FactCheck)
+                TrackCard("حفظ القرآن", "خطة حفظ ومراجعة", Icons.Outlined.BookmarkAdd, Routes.MEMORIZATION),
+                TrackCard("فهم القرآن", "المفردات والمعاني", Icons.Outlined.ManageSearch, Routes.UNDERSTANDING),
+                TrackCard("الاستماع والتلقين", "تلاوات معتمدة", Icons.Outlined.Headphones, Routes.LISTENING),
+                TrackCard("مختبر الكتابة", "تدريب الكتابة", Icons.Outlined.Draw, Routes.LAB),
+                TrackCard("الإملاء القرآني", "اكتب ما تسمع", Icons.Outlined.HeadsetMic, Routes.DICTATION),
+                TrackCard("اختبارات القرآن", "قيّم مستواك", Icons.Outlined.FactCheck, Routes.quiz("reading"))
             )
             tracks.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
