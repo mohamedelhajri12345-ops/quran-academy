@@ -1,8 +1,6 @@
 package com.hajr.quranacademy
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import org.junit.Rule
@@ -26,8 +24,9 @@ class UiRenderTest {
     fun homeScreen_rendersArabicNavigationAndCards() {
         compose.waitForIdle()
         compose.onNodeWithText("الرئيسية").assertIsDisplayed()
-        // The word appears twice (navigation tab and quick access card): both must exist.
-        compose.onAllNodesWithText("المصحف").assertCountEquals(2)
+        compose.onNodeWithText("المصحف").assertIsDisplayed()
+        compose.onNodeWithText("هدف اليوم").assertIsDisplayed()
+        compose.onNodeWithText("المسارات التعليمية").assertIsDisplayed()
         compose.onNodeWithText("متابعة التعلم").assertIsDisplayed()
     }
 }
