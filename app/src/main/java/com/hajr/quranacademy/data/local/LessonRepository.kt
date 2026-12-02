@@ -13,9 +13,14 @@ class LessonRepository(private val context: Context) {
     val tajweedLessons: List<Lesson> by lazy { load("lessons/tajweed_lessons.json") }
 
     private fun load(path: String): List<Lesson> =
-        context.assets.open(path).bufferedReader().use { reader ->
-            json.decodeFromString<List<Lesson>>(reader.readText())
-        }.sortedBy { it.order }
+        runCatching {
+            context.assets.open(path).bufferedReader().use { reader ->
+                json.decodeFromString<List<Lesson>>(reader.readText())
+            }.sortedBy { it.order }
+        }.getOrElse { error ->
+            android.util.Log.e("LessonRepository", "Failed to load $path", error)
+            emptyList()
+        }
 
     fun lessons(track: LessonTrack): List<Lesson> =
         if (track == LessonTrack.READING) readingLessons else tajweedLessons

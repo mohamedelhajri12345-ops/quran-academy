@@ -18,11 +18,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val app = application as QuranAcademyApp
-        val container = runCatching { app.container }.getOrNull()
+        val app = application as? QuranAcademyApp
+        val container = app?.let { runCatching { it.container }.getOrNull() }
+            ?: runCatching { com.hajr.quranacademy.data.AppContainer(applicationContext) }.getOrNull()
 
         if (container == null) {
-            showCrashScreen(app.startupError)
+            showCrashScreen(app?.startupError)
             return
         }
 

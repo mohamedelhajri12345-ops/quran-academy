@@ -82,7 +82,9 @@ fun HomeScreen(container: AppContainer, navController: NavController) {
 
     val hour = LocalTime.now().hour
     val greeting = if (hour < 12) "صباح الخير" else "مساء الخير"
-    val dailyAyah = quran.surahs[1].ayahs[254] // البقرة، آية الكرسي
+    // Safe lookup: an empty or partial data set must never crash the home screen.
+    val dailyAyah = quran.surahs.getOrNull(1)?.ayahs?.getOrNull(254)
+        ?: quran.surahs.firstOrNull()?.ayahs?.firstOrNull()
 
     Column(
         modifier = Modifier
@@ -169,7 +171,14 @@ fun HomeScreen(container: AppContainer, navController: NavController) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("سورة البقرة — آية الكرسي", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(12.dp))
-                QuranText(dailyAyah.text, fontSize = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp))
+                if (dailyAyah != null) {
+                    QuranText(
+                        dailyAyah.text,
+                        fontSize = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp)
+                    )
+                } else {
+                    Text("جارٍ تحميل النص القرآني…", style = MaterialTheme.typography.bodyMedium)
+                }
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { navController.navigate(Routes.reader(2, 255)) },

@@ -16,8 +16,14 @@ class QuranRepository(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     val quran: Quran by lazy {
-        context.assets.open("quran/quran.json").bufferedReader().use { reader ->
-            json.decodeFromString<Quran>(reader.readText())
+        runCatching {
+            context.assets.open("quran/quran.json").bufferedReader().use { reader ->
+                json.decodeFromString<Quran>(reader.readText())
+            }
+        }.getOrElse { error ->
+            // A data problem must never kill the app: log it and show an empty state.
+            android.util.Log.e("QuranRepository", "Failed to load the Quran asset", error)
+            Quran(source = "unavailable", ayahTotal = 0, surahs = emptyList())
         }
     }
 

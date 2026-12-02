@@ -68,3 +68,24 @@ content and read basic statistics.
   without it the app runs on the bundled lessons.
 - A release AAB requires your own keystore; no signing keys are included.
 - Audio streaming needs a network connection. Files are streamed from the free Islamic Network CDN.
+
+
+## Fixed in 1.2.0 (startup crash)
+
+The launcher showed a blank window and closed instantly on every device.
+
+Cause: `android:name=".QuranAcademyApp"` was missing from `<application>`. Android therefore
+created a plain `Application`, and `MainActivity` did `application as QuranAcademyApp`, which threw
+`ClassCastException` before the first frame could be drawn. The earlier crash reporter could not help
+because the crash happened before it was reached.
+
+Fix and protection layers:
+1. The manifest registers `QuranAcademyApp`.
+2. The cast is now `as?` with a fallback container, so a missing or wrong Application can never crash startup.
+3. Quran and lesson loaders return an empty state instead of throwing.
+4. The home screen no longer indexes fixed positions in the surah list.
+5. `last_crash.txt` keeps the trace of any future fatal error.
+
+Verified with 8 JVM Android tests (Robolectric, no emulator): startup, Quran integrity
+(114 surahs / 6236 ayahs), all lesson references and answers, home render, five navigation tabs,
+lesson screen and reader screen. `./gradlew testDebugUnitTest`
