@@ -12,8 +12,8 @@ android {
         applicationId = "com.hajr.quranacademy"
         minSdk = 24
         targetSdk = 34
-        versionCode = 6
-        versionName = "2.0.0-alpha1"
+        versionCode = 7
+        versionName = "2.0.0-alpha2"
         resourceConfigurations += listOf("ar", "en")
     }
 
@@ -42,8 +42,14 @@ android {
     }
 
     defaultConfig {
-        val sbUrl = (project.findProperty("SUPABASE_URL") as String?) ?: ""
-        val sbKey = (project.findProperty("SUPABASE_ANON_KEY") as String?) ?: ""
+        val sbFile = rootProject.file("supabase.properties")
+        val sbProps = java.util.Properties().apply {
+            if (sbFile.exists()) sbFile.inputStream().use { load(it) }
+        }
+        val sbUrl = (project.findProperty("SUPABASE_URL") as String?)
+            ?: sbProps.getProperty("SUPABASE_URL", "")
+        val sbKey = (project.findProperty("SUPABASE_ANON_KEY") as String?)
+            ?: sbProps.getProperty("SUPABASE_ANON_KEY", "")
         buildConfigField("String", "SUPABASE_URL", "\"$sbUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$sbKey\"")
     }

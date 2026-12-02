@@ -1,11 +1,12 @@
 package com.hajr.quranacademy.data.local
 
 import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hajr.quranacademy.data.model.LessonProgress
 import com.hajr.quranacademy.data.model.MemorizedAyah
@@ -26,6 +27,12 @@ class ProgressStore(private val context: Context) {
     private object Keys {
         val NAME = stringPreferencesKey("profile_name")
         val EMAIL = stringPreferencesKey("profile_email")
+        val AGE_GROUP = stringPreferencesKey("profile_age_group")
+        val READING_LEVEL = stringPreferencesKey("profile_reading_level")
+        val GOALS = stringSetPreferencesKey("profile_goals")
+        val METHODS = stringSetPreferencesKey("profile_methods")
+        val DAILY_MINUTES = intPreferencesKey("profile_daily_minutes")
+        val ONBOARDED = booleanPreferencesKey("profile_onboarded")
         val GOAL = intPreferencesKey("daily_goal")
         val STREAK = intPreferencesKey("streak")
         val LAST_DAY = stringPreferencesKey("last_active_day")
@@ -157,6 +164,24 @@ class ProgressStore(private val context: Context) {
             p[intPreferencesKey("quiz_${quizId}_score")] = score
             p[intPreferencesKey("quiz_${quizId}_total")] = total
             p[longPreferencesKey("quiz_${quizId}_at")] = System.currentTimeMillis()
+        }
+    }
+
+    /** Persists the onboarding answers and marks the learner as configured. */
+    suspend fun saveOnboarding(
+        ageGroup: String,
+        readingLevel: String,
+        goals: List<String>,
+        methods: List<String>,
+        dailyMinutes: Int
+    ) {
+        context.dataStore.edit { p ->
+            p[AGE_GROUP] = ageGroup
+            p[READING_LEVEL] = readingLevel
+            p[GOALS] = goals.toSet()
+            p[METHODS] = methods.toSet()
+            p[DAILY_MINUTES] = dailyMinutes
+            p[ONBOARDED] = true
         }
     }
 }

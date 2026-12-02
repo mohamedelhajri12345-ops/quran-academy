@@ -19,6 +19,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hajr.quranacademy.data.AppContainer
+import com.hajr.quranacademy.data.model.UserProfile
 import com.hajr.quranacademy.ui.navigation.Routes
 import com.hajr.quranacademy.ui.navigation.Tab
 import com.hajr.quranacademy.ui.screens.AcademyScreen
@@ -26,6 +27,7 @@ import com.hajr.quranacademy.ui.screens.AccountScreen
 import com.hajr.quranacademy.ui.screens.CompleteVerseScreen
 import com.hajr.quranacademy.ui.screens.DictationScreen
 import com.hajr.quranacademy.ui.screens.HomeScreen
+import com.hajr.quranacademy.ui.screens.OnboardingScreen
 import com.hajr.quranacademy.ui.screens.LabScreen
 import com.hajr.quranacademy.ui.screens.LearningScreen
 import com.hajr.quranacademy.ui.screens.LessonScreen
@@ -41,6 +43,12 @@ import com.hajr.quranacademy.ui.screens.WritingLabScreen
 
 @Composable
 fun QuranAcademyRoot(container: AppContainer) {
+    val profile by container.progressStore.profile.collectAsState(initial = UserProfile())
+    if (!profile.onboarded) {
+        OnboardingScreen(container)
+        return
+    }
+
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route

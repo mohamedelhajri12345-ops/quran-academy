@@ -89,7 +89,14 @@ data class UserProfile(
     val email: String = "",
     val dailyGoalAyahs: Int = 5,
     val streak: Int = 0,
-    val lastActiveDay: String = ""
+    val lastActiveDay: String = "",
+    // Personalisation collected during onboarding (Part 3 of the 2.0 specification).
+    val ageGroup: String = "",
+    val readingLevel: String = "",
+    val goals: List<String> = emptyList(),
+    val methods: List<String> = emptyList(),
+    val dailyMinutes: Int = 10,
+    val onboarded: Boolean = false
 )
 
 data class Achievement(
