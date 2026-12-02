@@ -15,43 +15,49 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.view.WindowCompat
 
 private val LightColors = lightColorScheme(
-    primary = Emerald,
-    onPrimary = White,
-    primaryContainer = EmeraldDark,
-    onPrimaryContainer = White,
-    secondary = Gold,
-    onSecondary = Navy,
-    secondaryContainer = GoldSoft,
-    onSecondaryContainer = Navy,
-    tertiary = Teal,
-    onTertiary = White,
-    background = Ivory,
-    onBackground = Navy,
-    surface = White,
-    onSurface = Navy,
-    surfaceVariant = IvoryDeep,
-    onSurfaceVariant = Navy,
-    outline = Teal
+    primary = Palette.Primary,
+    onPrimary = Palette.Card,
+    primaryContainer = Palette.Secondary,
+    onPrimaryContainer = Palette.Card,
+    secondary = Palette.Gold,
+    onSecondary = Palette.Navy,
+    secondaryContainer = Palette.SurfaceSunken,
+    onSecondaryContainer = Palette.TextPrimary,
+    tertiary = Palette.Teal,
+    onTertiary = Palette.Card,
+    background = Palette.Background,
+    onBackground = Palette.TextPrimary,
+    surface = Palette.Card,
+    onSurface = Palette.TextPrimary,
+    surfaceVariant = Palette.SurfaceSunken,
+    onSurfaceVariant = Palette.TextSecondary,
+    outline = Palette.Divider,
+    outlineVariant = Palette.Divider,
+    error = Palette.Error,
+    onError = Palette.Card
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Teal,
-    onPrimary = DarkSurface,
-    primaryContainer = Emerald,
-    onPrimaryContainer = White,
-    secondary = Gold,
-    onSecondary = DarkSurface,
-    secondaryContainer = GoldSoft,
-    onSecondaryContainer = Navy,
-    tertiary = GoldSoft,
-    onTertiary = DarkSurface,
-    background = DarkSurface,
-    onBackground = DarkText,
-    surface = DarkCard,
-    onSurface = DarkText,
-    surfaceVariant = DarkCard,
-    onSurfaceVariant = DarkText,
-    outline = Teal
+    primary = Palette.DarkEmerald,
+    onPrimary = Palette.DarkBackground,
+    primaryContainer = Palette.Secondary,
+    onPrimaryContainer = Palette.DarkTextPrimary,
+    secondary = Palette.DarkGold,
+    onSecondary = Palette.DarkBackground,
+    secondaryContainer = Palette.DarkCard,
+    onSecondaryContainer = Palette.DarkTextPrimary,
+    tertiary = Palette.Teal,
+    onTertiary = Palette.DarkBackground,
+    background = Palette.DarkBackground,
+    onBackground = Palette.DarkTextPrimary,
+    surface = Palette.DarkSurface,
+    onSurface = Palette.DarkTextPrimary,
+    surfaceVariant = Palette.DarkCard,
+    onSurfaceVariant = Palette.DarkTextSecondary,
+    outline = Palette.DarkDivider,
+    outlineVariant = Palette.DarkDivider,
+    error = Palette.Error,
+    onError = Palette.DarkTextPrimary
 )
 
 /**
@@ -68,7 +74,7 @@ fun QuranAcademyTheme(
 
     SideEffect {
         view?.window?.let { window ->
-            window.statusBarColor = colors.primary.toArgb()
+            window.statusBarColor = (if (darkTheme) Palette.DarkSurface else Palette.Primary).toArgb()
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         }
     }
