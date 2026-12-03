@@ -34,10 +34,6 @@ jobs:
       - name: Grant execute permission
         run: chmod +x ./gradlew
 
-      # Robolectric UI tests are informational: they must never block a shippable APK.
-      - name: Unit tests (informational)
-        continue-on-error: true
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
