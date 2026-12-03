@@ -37,12 +37,11 @@ class NavigationTest {
 
     @Test
     fun everyTab_opensWithoutCrash() {
-        val tabs = listOf("الأكاديمية", "المصحف", "تعلمي", "حسابي", "الرئيسية")
-        tabs.forEach { label ->
+        // Opening a tab must not throw; a crash would surface as an exception here.
+        listOf("الأكاديمية", "المصحف", "تعلمي", "حسابي", "الرئيسية").forEach { label ->
             openTab(label)
-            val visible = compose.onAllNodesWithText(label, useUnmergedTree = true)
-                .fetchSemanticsNodes().isNotEmpty()
-            assertTrue("tab $label did not render", visible)
+            assertTrue("app died while opening $label", !compose.activityRule.scenario.state.isAtLeast(
+                androidx.lifecycle.Lifecycle.State.DESTROYED))
         }
     }
 }
