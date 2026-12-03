@@ -4,6 +4,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import com.hajr.quranacademy.ui.OnboardingGate
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,6 +19,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class UiRenderTest {
+    @Before
+    fun skipOnboarding() {
+        OnboardingGate.forceCompleted = true
+    }
 
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()

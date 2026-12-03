@@ -45,7 +45,7 @@ import com.hajr.quranacademy.ui.screens.WritingLabScreen
 @Composable
 fun QuranAcademyRoot(container: AppContainer) {
     val profile by container.progressStore.profile.collectAsState(initial = UserProfile())
-    if (!profile.onboarded) {
+    if (!profile.onboarded && !OnboardingGate.forceCompleted) {
         OnboardingScreen(container)
         return
     }
