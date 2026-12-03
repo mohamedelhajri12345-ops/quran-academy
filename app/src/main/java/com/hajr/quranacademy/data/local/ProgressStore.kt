@@ -49,7 +49,13 @@ class ProgressStore(private val context: Context) {
             email = p[Keys.EMAIL] ?: "",
             dailyGoalAyahs = p[Keys.GOAL] ?: 5,
             streak = p[Keys.STREAK] ?: 0,
-            lastActiveDay = p[Keys.LAST_DAY] ?: ""
+            lastActiveDay = p[Keys.LAST_DAY] ?: "",
+            ageGroup = p[Keys.AGE_GROUP] ?: "",
+            readingLevel = p[Keys.READING_LEVEL] ?: "",
+            goals = (p[Keys.GOALS] ?: emptySet()).toList(),
+            methods = (p[Keys.METHODS] ?: emptySet()).toList(),
+            dailyMinutes = p[Keys.DAILY_MINUTES] ?: 10,
+            onboarded = p[Keys.ONBOARDED] ?: false
         )
     }
 
