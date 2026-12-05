@@ -196,17 +196,25 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
     }
     fun startSession() {
         val target = ayahs.firstOrNull() ?: return
-        val started = recorder.start()
-        if (started.isFailure) {
-            status = "تعذر بدء التسجيل"
-            return
-        }
+        // Android lets only one client hold the microphone. The recogniser drives the
+        // word highlight, so it owns the mic; the recorder is started only when the
+        // device has no speech service (so the learner still gets a recording).
         recording = true
         seconds = 0
         activeVerse = target.number
         activeWord = 0
-        follower.follow(target.text.split(" ").filter { it.isNotBlank() })
-        status = "جاري التسجيل… اقرأ والكلمات تضيء"
+        if (follower.isAvailable) {
+            follower.follow(target.text.split(" ").filter { it.isNotBlank() })
+            status = "جاري الاستماع… اقرأ والكلمات تضيء"
+        } else {
+            val started = recorder.start()
+            if (started.isFailure) {
+                recording = false
+                status = "تعذر بدء التسجيل"
+                return
+            }
+            status = "جاري التسجيل (التتبع غير متاح على هذا الجهاز)"
+        }
     }
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -214,10 +222,14 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
     }
 
     fun stopSession() {
-        val saved = recorder.stop()
         follower.stop()
+        val saved = if (recorder.isRecording) recorder.stop() else null
         recording = false
-        status = if (saved != null) "تم حفظ تسجيلك (${seconds} ثانية)" else "التسجيل قصير جداً"
+        status = when {
+            saved != null -> "تم حفظ تسجيلك (${seconds} ثانية)"
+            seconds > 0 -> "انتهت الجلسة (${seconds} ثانية)"
+            else -> "التسجيل قصير جداً"
+        }
     }
 
     LaunchedEffect(recording) {

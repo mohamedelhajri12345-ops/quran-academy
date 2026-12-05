@@ -118,13 +118,22 @@ class VoiceFollower(
     private var recognizer: SpeechRecognizer? = null
     private var expected: List<String> = emptyList()
     private var lastProgress = 0
+    @Volatile private var active = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     val isAvailable: Boolean get() = SpeechRecognizer.isRecognitionAvailable(context)
 
     fun follow(verseWords: List<String>) {
         expected = verseWords.map(::normalize)
         lastProgress = 0
-        stop()
+        active = true
+        listen()
+    }
+
+    private fun listen() {
+        if (!active) return
+        runCatching { recognizer?.destroy() }
+        recognizer = null
         if (!isAvailable) {
             onError("التعرف على الصوت غير متاح على هذا الجهاز")
             return
@@ -143,13 +152,21 @@ class VoiceFollower(
                 update(text)
             }
             override fun onResults(results: Bundle?) {
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull().orEmpty()
-                update(text)
+                val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                // try every alternative: Arabic recognisers often rank the right one second
+                list.forEach { update(it) }
+                if (active) handler.postDelayed({ listen() }, 150)
             }
             override fun onError(error: Int) {
-                if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                    onError("تعذر الاستماع لصوتك ($error)")
+                val recoverable = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                if (recoverable && active) {
+                    handler.postDelayed({ listen() }, 250)
+                } else if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                    this@VoiceFollower.onError("لازم تسمح للميكروفون")
+                } else if (active) {
+                    handler.postDelayed({ listen() }, 600)
                 }
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -183,6 +200,8 @@ class VoiceFollower(
     }
 
     fun stop() {
+        active = false
+        handler.removeCallbacksAndMessages(null)
         runCatching { recognizer?.stopListening() }
         runCatching { recognizer?.destroy() }
         recognizer = null
