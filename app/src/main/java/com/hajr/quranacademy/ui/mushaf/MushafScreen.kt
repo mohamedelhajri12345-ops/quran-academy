@@ -1,5 +1,8 @@
 package com.hajr.quranacademy.ui.mushaf
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +24,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hajr.quranacademy.data.AppContainer
@@ -66,6 +73,26 @@ fun MushafScreen(container: AppContainer) {
     var playingAyah by remember { mutableIntStateOf(-1) }
     var activeWord by remember { mutableIntStateOf(-1) }
     var isPlaying by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var reciterId by remember { mutableStateOf(RECITERS.first().id) }
+    var recording by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    val recorder = remember { RecorderController(context) }
+    val follower = remember {
+        VoiceFollower(
+            context = context,
+            onProgress = { activeWord = it },
+            onError = { status = it }
+        )
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            recording = recorder.start().isSuccess
+            status = if (recording) "جاري التسجيل…" else "تعذر بدء التسجيل"
+        } else {
+            status = "لازم تسمح للميكروفون"
+        }
+    }
 
     val listState = rememberLazyListState()
     val surah = remember(surahNumber) { container.quranRepository.surah(surahNumber) }
@@ -111,7 +138,13 @@ fun MushafScreen(container: AppContainer) {
         }
     }
 
-    DisposableEffect(Unit) { onDispose { player.stop() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            player.stop()
+            follower.stop()
+            recorder.release()
+        }
+    }
 
     val filtered = remember(query) {
         if (query.isBlank()) surahs
@@ -194,6 +227,97 @@ fun MushafScreen(container: AppContainer) {
                     tint = Color(0xFF075B46)
                 )
             }
+        }
+
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(RECITERS, key = { it.id }) { reciter ->
+                val selected = reciter.id == reciterId
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (selected) Color(0xFF103D35) else Color(0xFFE8EFEC),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable {
+                            reciterId = reciter.id
+                            container.player.setReciter(reciter.id)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        reciter.label,
+                        color = if (selected) Color.White else Color(0xFF1B2C2A),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            IconButton(onClick = {
+                val verse = if (playingAyah > 0) playingAyah else 1
+                container.player.setReciter(reciterId)
+                container.player.playAyah(surahNumber, verse)
+                status = "تلاوة القارئ"
+            }) {
+                Icon(Icons.Outlined.GraphicEq, contentDescription = "القارئ", tint = Color(0xFF075B46))
+            }
+            IconButton(onClick = {
+                if (recording) {
+                    val saved = recorder.stop()
+                    recording = false
+                    status = if (saved != null) "تم حفظ تسجيلك" else "التسجيل قصير جداً"
+                } else if (hasMicrophone(context)) {
+                    recording = recorder.start().isSuccess
+                    status = if (recording) "جاري التسجيل…" else "تعذر بدء التسجيل"
+                } else {
+                    micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }) {
+                Icon(
+                    if (recording) Icons.Outlined.Stop else Icons.Outlined.Mic,
+                    contentDescription = "تسجيل",
+                    tint = if (recording) Color(0xFFB84E4E) else Color(0xFF075B46)
+                )
+            }
+            IconButton(onClick = {
+                recorder.playLast()
+                status = "تسجيلي"
+            }) {
+                Icon(Icons.Outlined.PlayArrow, contentDescription = "تسجيلي", tint = Color(0xFF075B46))
+            }
+            IconButton(onClick = {
+                val verse = ayahs.firstOrNull { it.number == (if (playingAyah > 0) playingAyah else 1) }
+                if (verse == null) {
+                    status = "اختر آية أولاً"
+                } else {
+                    activeWord = 0
+                    follower.follow(verse.text.split(" ").filter { it.isNotBlank() })
+                    status = "استمع لصوتك… الكلمات غادي تضيء"
+                }
+            }) {
+                Icon(Icons.Outlined.Mic, contentDescription = "تابع صوتي", tint = Color(0xFFB89A5A))
+            }
+        }
+
+        if (status.isNotBlank()) {
+            Text(
+                text = status,
+                color = Color(0xFF64736F),
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            )
         }
 
         LazyColumn(

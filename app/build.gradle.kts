@@ -14,8 +14,8 @@ android {
         applicationId = "com.hajr.quranacademy"
         minSdk = 24
         targetSdk = 34
-        versionCode = 10
-        versionName = "3.0.0-mushaf"
+        versionCode = 11
+        versionName = "3.1.0-mushaf"
         resourceConfigurations += listOf("ar", "en")
     }
 
