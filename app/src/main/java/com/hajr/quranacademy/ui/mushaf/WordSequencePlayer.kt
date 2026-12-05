@@ -46,9 +46,9 @@ class WordSequencePlayer(
                 index += 1
                 startCurrent()
             }
-            mp.setOnErrorListener { _, what, extra ->
+            mp.setOnErrorListener { failedPlayer, what, extra ->
                 Log.w("WordSequencePlayer", "word audio failed ($what/$extra) at $index")
-                runCatching { it.release() }
+                runCatching { failedPlayer.release() }
                 index += 1
                 startCurrent()
                 true
