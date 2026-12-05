@@ -112,7 +112,8 @@ class RecorderController(private val context: Context) {
 class VoiceFollower(
     private val context: Context,
     private val onProgress: (Int) -> Unit,
-    private val onError: (String) -> Unit
+    private val onError: (String) -> Unit,
+    private val onVerseComplete: () -> Unit = {}
 ) {
     private var recognizer: SpeechRecognizer? = null
     private var expected: List<String> = emptyList()
@@ -165,14 +166,19 @@ class VoiceFollower(
 
     private fun update(recognizedText: String) {
         val spoken = recognizedText.split(" ").map(::normalize).filter { it.isNotBlank() }
-        var index = 0
-        for (token in spoken) {
+        // Never move backwards. For each spoken word, look a few words ahead so one
+        // misheard word does not freeze the highlight.
+        var index = lastProgress
+        for (token in spoken.drop(lastProgress.coerceAtMost(spoken.size))) {
             if (index >= expected.size) break
-            if (similar(expected[index], token)) index++
+            val window = minOf(index + 3, expected.size - 1)
+            val hit = (index..window).firstOrNull { similar(expected[it], token) }
+            if (hit != null) index = hit + 1
         }
-        if (index != lastProgress) {
+        if (index > lastProgress) {
             lastProgress = index
             onProgress(index)
+            if (index >= expected.size) onVerseComplete()
         }
     }
 
@@ -192,7 +198,22 @@ class VoiceFollower(
     private fun similar(a: String, b: String): Boolean {
         if (a.isEmpty() || b.isEmpty()) return false
         if (a == b) return true
-        if (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a))) return true
-        return false
+        val longest = maxOf(a.length, b.length)
+        if (longest <= 2) return false
+        return editDistance(a, b) <= if (longest >= 6) 2 else 1
+    }
+
+    private fun editDistance(a: String, b: String): Int {
+        val dp = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = dp[0]
+            dp[0] = i
+            for (j in 1..b.length) {
+                val tmp = dp[j]
+                dp[j] = minOf(dp[j] + 1, dp[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = tmp
+            }
+        }
+        return dp[b.length]
     }
 }

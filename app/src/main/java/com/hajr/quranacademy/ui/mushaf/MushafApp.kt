@@ -3,6 +3,14 @@ package com.hajr.quranacademy.ui.mushaf
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,9 +57,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -163,12 +175,23 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
     var loadingAudio by remember { mutableStateOf(false) }
 
     val recorder = remember { RecorderController(context) }
+    var advanceTick by remember { mutableIntStateOf(0) }
     val follower = remember {
         VoiceFollower(
             context = context,
             onProgress = { count -> activeWord = count },
-            onError = { status = it }
+            onError = { status = it },
+            onVerseComplete = { advanceTick += 1 }
         )
+    }
+
+    LaunchedEffect(advanceTick) {
+        if (advanceTick == 0 || !recording) return@LaunchedEffect
+        val next = ayahs.firstOrNull { it.number == activeVerse + 1 } ?: return@LaunchedEffect
+        activeVerse = next.number
+        activeWord = 0
+        follower.follow(next.text.split(" ").filter { it.isNotBlank() })
+        listState.animateScrollToItem((next.number - 1).coerceAtLeast(0))
     }
     fun startSession() {
         val target = ayahs.firstOrNull() ?: return
@@ -284,16 +307,14 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(if (recording) Color(0xFFB84E4E) else EMERALD, RoundedCornerShape(26.dp))
-                    .clickable {
-                        if (recording) stopSession()
-                        else if (hasMicrophone(context)) startSession()
-                        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                contentAlignment = Alignment.Center
+            ActionButton(
+                color = if (recording) Color(0xFFB84E4E) else EMERALD,
+                pulsing = recording,
+                onClick = {
+                    if (recording) stopSession()
+                    else if (hasMicrophone(context)) startSession()
+                    else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
             ) {
                 Icon(
                     imageVector = if (recording) Icons.Outlined.Stop else Icons.Outlined.Mic,
@@ -326,17 +347,14 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
                     Icon(Icons.Outlined.PlayArrow, contentDescription = "تسجيلي", tint = GOLD)
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(EMERALD, RoundedCornerShape(26.dp))
-                    .clickable {
-                        loadingAudio = true
-                        container.player.setReciter(reciterId)
-                        container.player.playAyah(surahNumber, if (activeVerse > 0) activeVerse else 1)
-                        status = "تلاوة $reciterLabel"
-                    },
-                contentAlignment = Alignment.Center
+            ActionButton(
+                color = EMERALD,
+                onClick = {
+                    loadingAudio = true
+                    container.player.setReciter(reciterId)
+                    container.player.playAyah(surahNumber, if (activeVerse > 0) activeVerse else 1)
+                    status = "تلاوة $reciterLabel"
+                }
             ) {
                 if (loadingAudio) {
                     CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
@@ -352,22 +370,46 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
     }
 }
 
+
+/** Round action button with a real press animation and an optional pulse while active. */
+@Composable
+private fun ActionButton(
+    color: Color,
+    pulsing: Boolean = false,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed) 0.88f else 1f, tween(110), label = "press")
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 1f,
+        targetValue = if (pulsing) 1.14f else 1f,
+        animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
+        label = "pulseScale"
+    )
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .scale(pressScale * pulse)
+            .background(color, RoundedCornerShape(26.dp))
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
 private fun formatTime(total: Int): String {
     val m = total / 60
     val s = total % 60
     return "%02d:%02d".format(m, s)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VerseLine(verse: Ayah, activeWord: Int, isActiveVerse: Boolean) {
-    // Words are derived from the verse itself on every recomposition, so switching
-    // surahs can never show another surah's text.
+    // One continuous text run per verse: Arabic shaping, joining and diacritics stay intact,
+    // lines wrap naturally and stay balanced. Words are coloured with span styles only.
     val words = verse.text.split(" ").filter { it.isNotBlank() }
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.Center
-    ) {
+    val styled = buildAnnotatedString {
         words.forEachIndexed { index, word ->
             val color = when {
                 !isActiveVerse -> FADED
@@ -375,22 +417,20 @@ private fun VerseLine(verse: Ayah, activeWord: Int, isActiveVerse: Boolean) {
                 index < activeWord -> INK
                 else -> FADED
             }
-            Text(
-                text = word,
-                fontFamily = QuranFont,
-                fontSize = 25.sp,
-                lineHeight = 42.sp,
-                color = color,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
+            withStyle(SpanStyle(color = color)) { append(word) }
+            if (index < words.lastIndex) append(" ")
         }
-        Text(
-            text = " ۝" + arabicNumber(verse.number),
-            fontFamily = QuranFont,
-            fontSize = 18.sp,
-            color = EMERALD,
-            modifier = Modifier.padding(start = 4.dp)
-        )
+        append("  ")
+        withStyle(SpanStyle(color = EMERALD, fontSize = 20.sp)) {
+            append("\u06DD" + arabicNumber(verse.number))
+        }
     }
+    Text(
+        text = styled,
+        fontFamily = QuranFont,
+        fontSize = 26.sp,
+        lineHeight = 46.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+    )
 }
