@@ -74,8 +74,10 @@ fun QuranAcademyTheme(
 
     SideEffect {
         view?.window?.let { window ->
-            window.statusBarColor = (if (darkTheme) Palette.DarkSurface else Palette.Primary).toArgb()
-            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            // The reader is a white page: status bar icons must be dark to stay visible.
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
