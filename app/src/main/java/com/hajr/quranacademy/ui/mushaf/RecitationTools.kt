@@ -183,14 +183,27 @@ class VoiceFollower(
 
     private fun update(recognizedText: String) {
         val spoken = recognizedText.split(" ").map(::normalize).filter { it.isNotBlank() }
-        // Never move backwards. For each spoken word, look a few words ahead so one
-        // misheard word does not freeze the highlight.
+        if (spoken.isEmpty()) return
         var index = lastProgress
-        for (token in spoken.drop(lastProgress.coerceAtMost(spoken.size))) {
-            if (index >= expected.size) break
-            val window = minOf(index + 3, expected.size - 1)
-            val hit = (index..window).firstOrNull { similar(expected[it], token) }
-            if (hit != null) index = hit + 1
+        var cursor = 0
+        while (cursor < spoken.size && index < expected.size) {
+            val target = expected[index]
+            val names = spelledOut(target)
+            // Muqatta'at: "الم" may arrive as one token or as "الف لام ميم".
+            if (target.length in 2..5 && names.size == target.length &&
+                cursor + names.size <= spoken.size &&
+                names.indices.all { similar(names[it], spoken[cursor + it]) }
+            ) {
+                index += 1
+                cursor += names.size
+                continue
+            }
+            val window = minOf(index + 2, expected.size - 1)
+            val hit = (index..window).firstOrNull { similar(expected[it], spoken[cursor]) }
+            if (hit != null) {
+                index = hit + 1
+            }
+            cursor += 1
         }
         if (index > lastProgress) {
             lastProgress = index
@@ -208,11 +221,27 @@ class VoiceFollower(
     }
 
     private fun normalize(word: String): String =
-        word.replace(Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]"), "")
-            .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+        word.replace(Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640\\u08D3-\\u08FF]"), "")
+            .replace('ٱ', 'ا').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
             .replace('ى', 'ي').replace('ة', 'ه')
             .replace('ؤ', 'و').replace('ئ', 'ي')
+            .replace(Regex("[^\\u0621-\\u064A]"), "")
             .trim()
+
+    /**
+     * Opening letters (e.g. الم) are recited by letter NAME, and recognisers return them
+     * spelled out ("الف لام ميم") or as the plain letters. Accept both.
+     */
+    private val letterNames = mapOf(
+        'ا' to "الف", 'ب' to "باء", 'ت' to "تاء", 'ث' to "ثاء", 'ج' to "جيم", 'ح' to "حاء",
+        'خ' to "خاء", 'د' to "دال", 'ذ' to "ذال", 'ر' to "راء", 'ز' to "زاي", 'س' to "سين",
+        'ش' to "شين", 'ص' to "صاد", 'ض' to "ضاد", 'ط' to "طاء", 'ظ' to "ظاء", 'ع' to "عين",
+        'غ' to "غين", 'ف' to "فاء", 'ق' to "قاف", 'ك' to "كاف", 'ل' to "لام", 'م' to "ميم",
+        'ن' to "نون", 'ه' to "هاء", 'و' to "واو", 'ي' to "ياء"
+    )
+
+    private fun spelledOut(word: String): List<String> =
+        word.mapNotNull { letterNames[it] }
 
     private fun similar(a: String, b: String): Boolean {
         if (a.isEmpty() || b.isEmpty()) return false
@@ -234,5 +263,30 @@ class VoiceFollower(
             }
         }
         return dp[b.length]
+    }
+}
+
+
+/** A recitable word has at least one Arabic letter; stop marks (ۛ ۖ ۗ) are not words. */
+private val ARABIC_LETTER = Regex("[\\u0621-\\u064A\\u0671]")
+
+/**
+ * Splits a verse into display tokens and tells which of them are recitable words.
+ * The highlight index always counts recitable words only, so display and matching
+ * can never drift apart because of waqf marks.
+ */
+class VerseWords(text: String) {
+    val tokens: List<String> = text.split(" ").filter { it.isNotBlank() }
+    val isWord: List<Boolean> = tokens.map { ARABIC_LETTER.containsMatchIn(it) }
+    val words: List<String> = tokens.filterIndexed { i, _ -> isWord[i] }
+
+    /** Maps a recitable-word index to the token index used for drawing. */
+    fun tokenIndexOfWord(wordIndex: Int): Int {
+        var seen = -1
+        for (i in tokens.indices) {
+            if (isWord[i]) seen++
+            if (seen == wordIndex) return i
+        }
+        return -1
     }
 }

@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +78,7 @@ private val ARABIC_DIGITS = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦'
 private fun arabicNumber(value: Int): String =
     value.toString().map { ARABIC_DIGITS[it - '0'] }.joinToString("")
 
+private val AD_SLOT_HEIGHT = 50.dp
 private val PAGE = Color.White
 private val INK = Color(0xFF1B2C2A)
 private val FADED = Color(0xFFB2B6B4)
@@ -106,6 +108,7 @@ private fun SurahPickerScreen(container: AppContainer, onOpen: (Int) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(SOFT).safeDrawingPadding()) {
+        Box(Modifier.fillMaxWidth().height(AD_SLOT_HEIGHT))
         Text(
             text = "المصحف",
             style = MaterialTheme.typography.headlineSmall,
@@ -173,7 +176,8 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
     var status by remember { mutableStateOf("") }
     var activeVerse by remember { mutableIntStateOf(-1) }
     var activeWord by remember { mutableIntStateOf(-1) }
-    var loadingAudio by remember { mutableStateOf(false) }
+    val recitation = remember { SurahRecitation(context, container.quranRepository.quran) }
+    val reciteState by recitation.state.collectAsState()
 
     val recorder = remember { RecorderController(context) }
     var advanceTick by remember { mutableIntStateOf(0) }
@@ -191,10 +195,11 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
         val next = ayahs.firstOrNull { it.number == activeVerse + 1 } ?: return@LaunchedEffect
         activeVerse = next.number
         activeWord = 0
-        follower.follow(next.text.split(" ").filter { it.isNotBlank() })
+        follower.follow(VerseWords(next.text).words)
         listState.animateScrollToItem((next.number - 1).coerceAtLeast(0))
     }
     fun startSession() {
+        recitation.stop()
         val target = ayahs.firstOrNull() ?: return
         // Android lets only one client hold the microphone. The recogniser drives the
         // word highlight, so it owns the mic; the recorder is started only when the
@@ -204,7 +209,7 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
         activeVerse = target.number
         activeWord = 0
         if (follower.isAvailable) {
-            follower.follow(target.text.split(" ").filter { it.isNotBlank() })
+            follower.follow(VerseWords(target.text).words)
             status = "جاري الاستماع… اقرأ والكلمات تضيء"
         } else {
             val started = recorder.start()
@@ -239,16 +244,26 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
         }
     }
 
+    LaunchedEffect(reciteState.ayah, reciteState.status) {
+        if (reciteState.status == ReciteStatus.PLAYING && reciteState.ayah > 0) {
+            listState.animateScrollToItem((reciteState.ayah - 1).coerceAtLeast(0))
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             follower.stop()
             recorder.release()
+            recitation.release()
         }
     }
 
     val reciterLabel = RECITERS.firstOrNull { it.id == reciterId }?.label ?: ""
 
     Column(Modifier.fillMaxSize().background(PAGE).safeDrawingPadding()) {
+        // Reserved for the AdMob banner (standard 320x50). Kept empty until ad units exist,
+        // so adding ads later does not shift the layout.
+        Box(Modifier.fillMaxWidth().height(AD_SLOT_HEIGHT))
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -280,7 +295,8 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
                             text = { Text(reciter.label) },
                             onClick = {
                                 reciterId = reciter.id
-                                container.player.setReciter(reciter.id)
+                                recitation.setReciter(reciter.id)
+                                if (recitation.isActive) recitation.play(surahNumber, ayahs.size, reciteState.ayah.coerceAtLeast(1))
                                 menuOpen = false
                             }
                         )
@@ -363,26 +379,122 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
             ActionButton(
                 color = EMERALD,
                 onClick = {
-                    loadingAudio = true
-                    container.player.setReciter(reciterId)
-                    container.player.playAyah(surahNumber, if (activeVerse > 0) activeVerse else 1)
-                    status = "تلاوة $reciterLabel"
+                    if (recitation.isActive) {
+                        recitation.stop()
+                        status = ""
+                    } else {
+                        if (recording) stopSession()
+                        recitation.setReciter(reciterId)
+                        recitation.play(surahNumber, ayahs.size, 1)
+                        status = "تلاوة $reciterLabel"
+                    }
                 }
             ) {
-                if (loadingAudio) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                } else {
-                    Icon(Icons.Outlined.GraphicEq, contentDescription = "القارئ", tint = Color.White)
+                when (reciteState.status) {
+                    ReciteStatus.LOADING -> CircularProgressIndicator(
+                        color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp)
+                    )
+                    ReciteStatus.PLAYING -> Equaliser()
+                    else -> Icon(Icons.Outlined.PlayArrow, contentDescription = "تشغيل التلاوة", tint = Color.White)
                 }
             }
         }
     }
 
-    LaunchedEffect(container.player.state.value.isPlaying) {
-        loadingAudio = false
+}
+
+
+/** Three animated bars: the universal "audio is playing" indicator. */
+@Composable
+private fun Equaliser() {
+    val t = rememberInfiniteTransition(label = "eq")
+    val bars = listOf(380, 520, 440).mapIndexed { i, ms ->
+        t.animateFloat(
+            initialValue = 0.35f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(ms), RepeatMode.Reverse),
+            label = "bar$i"
+        )
+    }
+    Row(
+        modifier = Modifier.size(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        bars.forEach { h ->
+            Box(Modifier.width(4.dp).height((22 * h.value).dp).background(Color.White, RoundedCornerShape(2.dp)))
+        }
     }
 }
 
+/** Round action button with a real press animation and an optional pulse while active. */
+@Composable
+private fun ActionButton(
+    color: Color,
+    pulsing: Boolean = false,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed) 0.88f else 1f, tween(110), label = "press")
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 1f,
+        targetValue = if (pulsing) 1.14f else 1f,
+        animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
+        label = "pulseScale"
+    )
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .scale(pressScale * pulse)
+            .background(color, RoundedCornerShape(26.dp))
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+private fun formatTime(total: Int): String {
+    val m = total / 60
+    val s = total % 60
+    return "%02d:%02d".format(m, s)
+}
+
+@Composable
+private fun VerseLine(verse: Ayah, activeWord: Int, isActiveVerse: Boolean) {
+    // One continuous text run per verse keeps Arabic joining intact. Colour is chosen from
+    // the RECITABLE-word index, so waqf marks never shift the highlight.
+    val vw = remember(verse.number, verse.text) { VerseWords(verse.text) }
+    val styled = buildAnnotatedString {
+        var wordIndex = -1
+        vw.tokens.forEachIndexed { i, token ->
+            val color = if (!vw.isWord[i]) {
+                if (isActiveVerse && wordIndex < activeWord) INK else FADED
+            } else {
+                wordIndex += 1
+                when {
+                    !isActiveVerse -> FADED
+                    wordIndex == activeWord -> GOLD
+                    wordIndex < activeWord -> INK
+                    else -> FADED
+                }
+            }
+            withStyle(SpanStyle(color = color)) { append(token) }
+            if (i < vw.tokens.lastIndex) append(" ")
+        }
+        append("  ")
+        withStyle(SpanStyle(color = EMERALD, fontSize = 20.sp)) {
+            append("\u06DD" + arabicNumber(verse.number))
+        }
+    }
+    Text(
+        text = styled,
+        fontFamily = QuranFont,
+        fontSize = 26.sp,
+        lineHeight = 46.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+    )
+}
 
 /** Round action button with a real press animation and an optional pulse while active. */
 @Composable
