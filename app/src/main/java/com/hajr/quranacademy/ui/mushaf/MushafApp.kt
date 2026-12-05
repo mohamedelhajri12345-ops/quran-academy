@@ -170,10 +170,6 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
             onError = { status = it }
         )
     }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startSession() else status = "لازم تسمح للميكروفون"
-    }
-
     fun startSession() {
         val target = ayahs.firstOrNull() ?: return
         val started = recorder.start()
@@ -187,6 +183,10 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
         activeWord = 0
         follower.follow(target.text.split(" ").filter { it.isNotBlank() })
         status = "جاري التسجيل… اقرأ والكلمات تضيء"
+    }
+
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startSession() else status = "لازم تسمح للميكروفون"
     }
 
     fun stopSession() {
