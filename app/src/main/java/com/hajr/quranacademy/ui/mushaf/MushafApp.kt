@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -104,7 +105,7 @@ private fun SurahPickerScreen(container: AppContainer, onOpen: (Int) -> Unit) {
         else surahs.filter { it.name.contains(q) || it.number.toString() == q }
     }
 
-    Column(Modifier.fillMaxSize().background(SOFT)) {
+    Column(Modifier.fillMaxSize().background(SOFT).safeDrawingPadding()) {
         Text(
             text = "المصحف",
             style = MaterialTheme.typography.headlineSmall,
@@ -235,7 +236,7 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
 
     val reciterLabel = RECITERS.firstOrNull { it.id == reciterId }?.label ?: ""
 
-    Column(Modifier.fillMaxSize().background(PAGE)) {
+    Column(Modifier.fillMaxSize().background(PAGE).safeDrawingPadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
