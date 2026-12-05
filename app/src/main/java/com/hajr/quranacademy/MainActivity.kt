@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.hajr.quranacademy.ui.mushaf.MushafScreen
+import com.hajr.quranacademy.ui.mushaf.MushafApp
 import com.hajr.quranacademy.ui.theme.QuranAcademyTheme
 
 /**
@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         try {
             setContent {
                 QuranAcademyTheme(darkTheme = false) {
-                    MushafScreen(container = container)
+                    MushafApp(container = container)
                 }
             }
         } catch (error: Throwable) {
