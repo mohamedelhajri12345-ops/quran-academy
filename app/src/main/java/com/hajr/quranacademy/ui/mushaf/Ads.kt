@@ -16,6 +16,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
@@ -96,7 +97,7 @@ class InterstitialHolder(private val context: Context) {
             return
         }
         ad = null
-        ready.fullScreenContentCallback = object : com.google.android.gms.ads.fullscreen.FullScreenContentCallback() {
+        ready.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
                 preload()
                 onDismissed()
