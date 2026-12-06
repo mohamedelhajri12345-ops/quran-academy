@@ -89,11 +89,20 @@ private val MUTED = Color(0xFF64736F)
 
 @Composable
 fun MushafApp(container: AppContainer) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { initAds(context) }
+    val interstitial = rememberInterstitial()
     var openSurah by remember { mutableIntStateOf(0) }
     if (openSurah == 0) {
         SurahPickerScreen(container) { openSurah = it }
     } else {
-        MushafPageScreen(container, openSurah) { openSurah = 0 }
+        MushafPageScreen(
+            container = container,
+            surahNumber = openSurah,
+            onBack = {
+                interstitial.showOrContinue(context as? android.app.Activity) { openSurah = 0 }
+            }
+        )
     }
 }
 
@@ -108,7 +117,7 @@ private fun SurahPickerScreen(container: AppContainer, onOpen: (Int) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(SOFT).safeDrawingPadding()) {
-        Box(Modifier.fillMaxWidth().height(AD_SLOT_HEIGHT))
+        BannerSlot(Modifier, height = 50)
         Text(
             text = "المصحف",
             style = MaterialTheme.typography.headlineSmall,
@@ -261,9 +270,7 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
     val reciterLabel = RECITERS.firstOrNull { it.id == reciterId }?.label ?: ""
 
     Column(Modifier.fillMaxSize().background(PAGE).safeDrawingPadding()) {
-        // Reserved for the AdMob banner (standard 320x50). Kept empty until ad units exist,
-        // so adding ads later does not shift the layout.
-        Box(Modifier.fillMaxWidth().height(AD_SLOT_HEIGHT))
+        BannerSlot(Modifier, height = 50)
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically

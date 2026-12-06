@@ -14,8 +14,8 @@ android {
         applicationId = "com.hajr.quranacademy"
         minSdk = 24
         targetSdk = 34
-        versionCode = 16
-        versionName = "3.5.0-mushaf"
+        versionCode = 17
+        versionName = "3.6.0-mushaf"
         resourceConfigurations += listOf("ar", "en")
     }
 
@@ -65,6 +65,7 @@ android {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
