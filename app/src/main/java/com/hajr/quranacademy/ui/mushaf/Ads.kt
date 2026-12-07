@@ -67,10 +67,13 @@ fun BannerSlot(modifier: Modifier = Modifier, height: Int = 50) {
 class InterstitialHolder(private val context: Context) {
     private var ad: InterstitialAd? = null
     private var loading = false
+    private var attempts = 0
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     fun preload() {
         if (ad != null || loading) return
         loading = true
+        attempts += 1
         InterstitialAd.load(
             context,
             AdIds.INTERSTITIAL,
@@ -79,11 +82,17 @@ class InterstitialHolder(private val context: Context) {
                 override fun onAdLoaded(loaded: InterstitialAd) {
                     ad = loaded
                     loading = false
+                    attempts = 0
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
                     loading = false
-                    Log.w("Ads", "interstitial failed: ${error.message}")
+                    Log.w("Ads", "interstitial failed (attempt $attempts): ${error.message}")
+                    // New ad units and offline moments fail often; keep retrying quietly
+                    // so the next exit still has an ad ready.
+                    if (attempts < 5) {
+                        handler.postDelayed({ preload() }, 15_000L * attempts)
+                    }
                 }
             }
         )

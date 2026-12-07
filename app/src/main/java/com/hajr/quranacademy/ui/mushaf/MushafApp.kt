@@ -1,6 +1,7 @@
 package com.hajr.quranacademy.ui.mushaf
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
@@ -93,15 +94,21 @@ fun MushafApp(container: AppContainer) {
     LaunchedEffect(Unit) { initAds(context) }
     val interstitial = rememberInterstitial()
     var openSurah by remember { mutableIntStateOf(0) }
+
+    fun leaveSurah() {
+        interstitial.showOrContinue(context as? android.app.Activity) { openSurah = 0 }
+    }
+
+    // The hardware/gesture back must behave exactly like the in-app back arrow.
+    BackHandler(enabled = openSurah != 0) { leaveSurah() }
+
     if (openSurah == 0) {
         SurahPickerScreen(container) { openSurah = it }
     } else {
         MushafPageScreen(
             container = container,
             surahNumber = openSurah,
-            onBack = {
-                interstitial.showOrContinue(context as? android.app.Activity) { openSurah = 0 }
-            }
+            onBack = { leaveSurah() }
         )
     }
 }
