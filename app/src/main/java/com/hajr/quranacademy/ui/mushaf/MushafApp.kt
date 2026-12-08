@@ -116,7 +116,7 @@ private fun SurahPickerScreen(container: AppContainer, onOpen: (Int) -> Unit) {
     Column(Modifier.fillMaxSize().background(Brand.Cream).safeDrawingPadding()) {
         // mint band with a faint star lattice and the gold search field
         Box(Modifier.fillMaxWidth().background(Brand.Mint)) {
-            StarPattern(color = Color.White.copy(alpha = 0.6f))
+            StarPattern(modifier = Modifier.matchParentSize(), color = Color.White.copy(alpha = 0.6f))
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 BannerSlot(Modifier, height = 50)
                 Spacer(Modifier.height(8.dp))
@@ -144,8 +144,8 @@ private fun SurahPickerScreen(container: AppContainer, onOpen: (Int) -> Unit) {
         }
         OrnamentDivider()
 
-        Box(Modifier.fillMaxSize().background(Brand.Cream)) {
-            StarPattern(color = Color.White.copy(alpha = 0.5f), cell = 58.dp, radius = 8.dp)
+        Box(Modifier.fillMaxWidth().weight(1f).background(Brand.Cream)) {
+            StarPattern(modifier = Modifier.matchParentSize(), color = Color.White.copy(alpha = 0.5f), cell = 58.dp, radius = 8.dp)
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

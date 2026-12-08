@@ -61,7 +61,7 @@ fun StarPattern(
     radius: Dp = 9.dp,
     stroke: Dp = 0.8.dp
 ) {
-    Canvas(modifier = modifier.fillMaxSize()) {
+    Canvas(modifier = modifier) {
         val step = cell.toPx()
         val r = radius.toPx()
         var y = 0f
