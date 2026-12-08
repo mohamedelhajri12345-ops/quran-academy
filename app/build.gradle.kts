@@ -14,9 +14,22 @@ android {
         applicationId = "com.hajr.quranacademy"
         minSdk = 24
         targetSdk = 34
-        versionCode = 22
-        versionName = "4.0.1-mushaf"
+        versionCode = 23
+        versionName = "4.1.0-mushaf"
         resourceConfigurations += listOf("ar", "en")
+    }
+
+    signingConfigs {
+        // A store-ready key. Supplied by CI (KEYSTORE_FILE / KS_PASS / KEY_ALIAS).
+        create("release") {
+            val path = System.getenv("KEYSTORE_FILE")
+            if (!path.isNullOrBlank() && file(path).exists()) {
+                storeFile = file(path)
+                storePassword = System.getenv("KS_PASS")
+                keyAlias = System.getenv("KEY_ALIAS") ?: "quran"
+                keyPassword = System.getenv("KS_PASS")
+            }
+        }
     }
 
     buildTypes {
@@ -27,7 +40,11 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signed with the local debug key so the build is installable; the store key
             // is added later through key.properties without touching this file.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (!System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
