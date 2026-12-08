@@ -14,15 +14,20 @@ android {
         applicationId = "com.hajr.quranacademy"
         minSdk = 24
         targetSdk = 34
-        versionCode = 20
-        versionName = "3.7.2-mushaf"
+        versionCode = 21
+        versionName = "4.0.0-mushaf"
         resourceConfigurations += listOf("ar", "en")
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Minified + resource-shrunk: the debug dex alone was 22 MB.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signed with the local debug key so the build is installable; the store key
+            // is added later through key.properties without touching this file.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

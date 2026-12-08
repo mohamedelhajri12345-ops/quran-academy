@@ -74,18 +74,18 @@ class RecorderController(private val context: Context) {
         return target?.takeIf { it.exists() && it.length() > 1024 }
     }
 
-    fun playLast(onDone: () -> Unit = {}) {
-        val target = file ?: return
-        if (!target.exists()) return
+    fun playLast(onDone: () -> Unit = {}): Boolean {
+        val target = file ?: return false
+        if (!target.exists() || target.length() < 1024) return false
         stopPlayback()
-        runCatching {
+        return runCatching {
             player = MediaPlayer().apply {
                 setDataSource(target.absolutePath)
                 setOnPreparedListener { it.start() }
                 setOnCompletionListener { onDone() }
                 prepareAsync()
             }
-        }
+        }.isSuccess
     }
 
     fun stopPlayback() {

@@ -16,8 +16,14 @@ enum class ReciteStatus { IDLE, LOADING, PLAYING, ERROR }
 
 data class ReciteState(
     val status: ReciteStatus = ReciteStatus.IDLE,
-    val ayah: Int = 0
-)
+    val ayah: Int = 0,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0
+) {
+    /** How far the current verse has been recited, 0..1. */
+    val fraction: Float
+        get() = if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+}
 
 /**
  * Plays a whole surah as ONE continuous playlist (every verse queued), so recitation
@@ -28,6 +34,10 @@ class SurahRecitation(
     context: Context,
     private val quran: Quran
 ) {
+    private val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main
+    )
+
     private val _state = MutableStateFlow(ReciteState())
     val state: StateFlow<ReciteState> = _state.asStateFlow()
 
@@ -44,6 +54,23 @@ class SurahRecitation(
         })
     }
 
+    private var ticker: kotlinx.coroutines.Job? = null
+
+    private fun startTicker() {
+        if (ticker?.isActive == true) return
+        ticker = scope.launch {
+            while (true) {
+                if (player.isPlaying || player.playWhenReady) {
+                    _state.value = _state.value.copy(
+                        positionMs = player.currentPosition.coerceAtLeast(0),
+                        durationMs = player.duration.coerceAtLeast(0)
+                    )
+                }
+                kotlinx.coroutines.delay(120)
+            }
+        }
+    }
+
     private fun publish() {
         val ayah = player.currentMediaItemIndex + 1
         val status = when {
@@ -54,7 +81,12 @@ class SurahRecitation(
             player.playWhenReady -> ReciteStatus.LOADING
             else -> ReciteStatus.IDLE
         }
-        _state.value = ReciteState(status, if (status == ReciteStatus.IDLE) 0 else ayah)
+        _state.value = _state.value.copy(
+            status = status,
+            ayah = if (status == ReciteStatus.IDLE) 0 else ayah,
+            positionMs = player.currentPosition.coerceAtLeast(0),
+            durationMs = player.duration.coerceAtLeast(0)
+        )
     }
 
     fun setReciter(id: String) {
@@ -70,6 +102,7 @@ class SurahRecitation(
         player.prepare()
         player.playWhenReady = true
         _state.value = ReciteState(ReciteStatus.LOADING, from)
+        startTicker()
     }
 
     fun stop() {
@@ -83,6 +116,8 @@ class SurahRecitation(
         get() = _state.value.status == ReciteStatus.PLAYING || _state.value.status == ReciteStatus.LOADING
 
     fun release() {
+        ticker?.cancel()
+        scope.cancel()
         runCatching { player.release() }
     }
 }
