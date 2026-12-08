@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -70,7 +72,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload release keystore
-        if: ${{ secrets.KEYSTORE_B64 == '' }}
+        if: env.KEYSTORE_B64 == ''
         uses: actions/upload-artifact@v4
         with:
           name: release-keystore
