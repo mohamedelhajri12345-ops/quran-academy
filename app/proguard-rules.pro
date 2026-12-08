@@ -18,3 +18,8 @@
 -dontwarn androidx.media3.**
 -keep class com.google.android.gms.ads.** { *; }
 -dontwarn com.google.android.gms.ads.**
+
+# AdMob references newer platform media APIs that minSdk 24 does not ship
+-dontwarn android.media.LoudnessCodecController
+-dontwarn android.media.LoudnessCodecController$*
+-keep class android.media.LoudnessCodecController { *; }
