@@ -7,6 +7,9 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.hajr.quranacademy.audio.QuranAudio
 import com.hajr.quranacademy.data.model.Quran
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,7 +69,7 @@ class SurahRecitation(
                         durationMs = player.duration.coerceAtLeast(0)
                     )
                 }
-                kotlinx.coroutines.delay(120)
+                delay(120)
             }
         }
     }
