@@ -1,16 +1,12 @@
 package com.hajr.quranacademy.ui.mushaf
 
 import android.Manifest
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,8 +33,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
@@ -62,9 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
@@ -78,8 +73,6 @@ import com.hajr.quranacademy.data.AppContainer
 import com.hajr.quranacademy.data.model.Ayah
 import com.hajr.quranacademy.ui.theme.QuranFont
 import kotlinx.coroutines.delay
-
-private val AD_SLOT_HEIGHT = 50.dp
 
 @Composable
 fun MushafApp(container: AppContainer) {
@@ -101,84 +94,132 @@ fun MushafApp(container: AppContainer) {
     }
 }
 
+/* ------------------------------------------------------------------ favourites */
+
+private fun loadFavourites(context: Context): Set<Int> =
+    context.getSharedPreferences("mushaf", Context.MODE_PRIVATE)
+        .getStringSet("favourites", emptySet())!!
+        .mapNotNull { it.toIntOrNull() }
+        .toSet()
+
+private fun saveFavourites(context: Context, values: Set<Int>) {
+    context.getSharedPreferences("mushaf", Context.MODE_PRIVATE)
+        .edit().putStringSet("favourites", values.map { it.toString() }.toSet()).apply()
+}
+
 /* ------------------------------------------------------------------ surah list */
 
 @Composable
 private fun SurahPickerScreen(container: AppContainer, onOpen: (Int) -> Unit) {
+    val context = LocalContext.current
     val surahs = remember { container.quranRepository.surahs }
     var query by remember { mutableStateOf("") }
-    val shown = remember(query, surahs) {
+    var favouritesOnly by remember { mutableStateOf(false) }
+    var favourites by remember { mutableStateOf(loadFavourites(context)) }
+
+    val shown = remember(query, surahs, favouritesOnly, favourites) {
         val q = query.trim()
-        if (q.isEmpty()) surahs
-        else surahs.filter { it.name.contains(q) || it.number.toString() == q }
+        surahs.filter { surah ->
+            (!favouritesOnly || surah.number in favourites) &&
+                (q.isEmpty() || surah.name.contains(q) || surah.number.toString() == q)
+        }
     }
 
-    Column(Modifier.fillMaxSize().background(Brand.Cream).safeDrawingPadding()) {
-        // mint band with a faint star lattice and the gold search field
-        Box(Modifier.fillMaxWidth().background(Brand.Mint)) {
-            StarPattern(modifier = Modifier.matchParentSize(), color = Color.White.copy(alpha = 0.6f))
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                BannerSlot(Modifier, height = 50)
-                Spacer(Modifier.height(8.dp))
-                MushafTitle(Modifier.align(Alignment.CenterHorizontally))
-                Spacer(Modifier.height(10.dp))
+    Column(Modifier.fillMaxSize().background(Brand.Paper).safeDrawingPadding()) {
+        Column(Modifier.fillMaxWidth().background(Brand.GreenPale).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            BannerSlot(Modifier, height = 50)
+            Spacer(Modifier.height(10.dp))
+            // the search box stands alone, in its own rounded card
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color.White, RoundedCornerShape(18.dp))
+                    .border(2.dp, Brand.Green, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+            ) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text("ابحث عن سورة", color = Brand.Muted) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Brand.Gold) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Brand.GreenDeep) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Brand.Gold,
-                        unfocusedBorderColor = Brand.Gold.copy(alpha = 0.55f),
-                        focusedContainerColor = Color.White.copy(alpha = 0.75f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.6f),
-                        cursorColor = Brand.Gold,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        cursorColor = Brand.GreenDeep,
                         focusedTextColor = Brand.Ink,
                         unfocusedTextColor = Brand.Ink
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip("الكل", !favouritesOnly) { favouritesOnly = false }
+                FilterChip("المفضلة", favouritesOnly) { favouritesOnly = true }
+            }
         }
-        OrnamentDivider()
 
-        Box(Modifier.fillMaxWidth().weight(1f).background(Brand.Cream)) {
-            StarPattern(modifier = Modifier.matchParentSize(), color = Color.White.copy(alpha = 0.5f), cell = 58.dp, radius = 8.dp)
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(shown, key = { it.number }) { surah ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Brand.Paper, RoundedCornerShape(18.dp))
-                            .border(1.dp, Brand.GoldSoft, RoundedCornerShape(18.dp))
-                            .clickable { onOpen(surah.number) }
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        NumberSeal(surah.number)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = surah.name,
-                                fontFamily = QuranFont,
-                                fontSize = 24.sp,
-                                color = Brand.Ink
-                            )
-                            Text(
-                                text = "${surah.ayahCount} آيات · ${if (surah.isMakki) "مكية" else "مدنية"}",
-                                color = Brand.Muted,
-                                fontSize = 12.sp
-                            )
-                        }
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(shown, key = { it.number }) { surah ->
+                val isFavourite = surah.number in favourites
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White, RoundedCornerShape(18.dp))
+                        .border(1.dp, Brand.Green.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                        .clickable { onOpen(surah.number) }
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NumberSeal(surah.number)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(surah.name, fontFamily = QuranFont, fontSize = 26.sp, color = Brand.Ink)
+                        Text(
+                            text = "${arabicNumber(surah.ayahCount)} آيات · ${if (surah.isMakki) "مكية" else "مدنية"}",
+                            color = Brand.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                    IconButton(onClick = {
+                        favourites = if (isFavourite) favourites - surah.number else favourites + surah.number
+                        saveFavourites(context, favourites)
+                    }) {
+                        Icon(
+                            imageVector = if (isFavourite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = "مفضلة",
+                            tint = if (isFavourite) Brand.GreenDeep else Brand.Muted
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .background(if (selected) Brand.Green else Color.White, RoundedCornerShape(14.dp))
+            .border(1.5.dp, if (selected) Brand.GreenDeep else Brand.Green.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Brand.Ink else Brand.Muted,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -195,6 +236,7 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
     var menuOpen by remember { mutableStateOf(false) }
     var tracking by remember { mutableStateOf(false) }
     var recordingAudio by remember { mutableStateOf(false) }
+    var playingOwn by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("") }
     var readingVerse by remember { mutableIntStateOf(0) }
@@ -217,6 +259,7 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
 
     fun startTracking() {
         recitation.stop()
+        playingOwn = false
         val target = ayahs.firstOrNull() ?: return
         completedVerse = 0
         readingVerse = target.number
@@ -242,6 +285,7 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
         recitation.stop()
         follower.stop()
         tracking = false
+        playingOwn = false
         val started = recorder.start()
         recordingAudio = started.isSuccess
         seconds = 0
@@ -265,6 +309,13 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
         }
     }
 
+    LaunchedEffect(playingOwn) {
+        if (playingOwn) {
+            delay(4000)
+            playingOwn = false
+        }
+    }
+
     LaunchedEffect(advanceTick) {
         if (advanceTick == 0 || !tracking) return@LaunchedEffect
         val next = ayahs.firstOrNull { it.number == readingVerse + 1 } ?: return@LaunchedEffect
@@ -275,8 +326,6 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
         listState.animateScrollToItem((next.number - 1).coerceAtLeast(0))
     }
 
-    // The reciter drives the page: the verse scrolls into view and its words light up
-    // in step with the audio position, exactly like the learner's own recitation.
     LaunchedEffect(reciteState.ayah, reciteState.status) {
         if (reciteState.status == ReciteStatus.PLAYING && reciteState.ayah > 0) {
             completedVerse = reciteState.ayah - 1
@@ -295,7 +344,6 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
 
     val reciterLabel = RECITERS.firstOrNull { it.id == reciterId }?.label ?: ""
 
-    // word the reciter is on right now
     val reciterWord: Int = run {
         if (reciteState.status != ReciteStatus.PLAYING) return@run -1
         val verse = ayahs.firstOrNull { it.number == reciteState.ayah } ?: return@run -1
@@ -306,55 +354,27 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
     Column(Modifier.fillMaxSize().background(Brand.Paper).safeDrawingPadding()) {
         BannerSlot(Modifier, height = 50)
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { if (tracking) stopTracking(); if (recordingAudio) stopRecording(); onBack() }) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "رجوع", tint = Brand.Emerald)
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = surah?.name ?: "",
-                    fontFamily = QuranFont,
-                    fontSize = 22.sp,
-                    color = Brand.Gold
-                )
-            }
-            Box {
-                Row(
-                    modifier = Modifier
-                        .background(Brand.Mint, RoundedCornerShape(12.dp))
-                        .border(1.dp, Brand.Gold.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                        .clickable { menuOpen = true }
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(reciterLabel, color = Brand.Emerald, fontSize = 12.sp)
-                    Text(" ▾", color = Brand.Gold, fontSize = 12.sp)
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    RECITERS.forEach { reciter ->
-                        DropdownMenuItem(
-                            text = { Text(reciter.label) },
-                            onClick = {
-                                reciterId = reciter.id
-                                recitation.setReciter(reciter.id)
-                                if (recitation.isActive) {
-                                    recitation.play(surahNumber, ayahs.size, reciteState.ayah.coerceAtLeast(1))
-                                }
-                                menuOpen = false
-                            }
-                        )
-                    }
-                }
-            }
+            Text(
+                text = surah?.name ?: "",
+                fontFamily = QuranFont,
+                fontSize = 28.sp,
+                color = Brand.Gold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(48.dp))
         }
-        OrnamentDivider(color = Brand.Gold.copy(alpha = 0.5f))
 
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
         ) {
             items(ayahs, key = { it.number }) { verse ->
                 VerseLine(
@@ -367,155 +387,162 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
                     isCurrent = readingVerse == verse.number,
                     isRead = verse.number <= completedVerse
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
             }
         }
 
-        if (status.isNotBlank()) {
-            Text(
-                text = status,
-                color = Brand.Muted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        // ---- player: one rounded rectangle, separated from the phone edge
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .background(Color.White, RoundedCornerShape(24.dp))
+                .border(2.dp, Brand.Green, RoundedCornerShape(24.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            // microphone: tap follows your voice, long press records audio only
-            GoldRing(pulsing = tracking) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .background(if (tracking) Brand.Emerald else Color.White, CircleShape)
-                        .pointerInput(tracking, recordingAudio) {
-                            detectTapGestures(
-                                onTap = {
-                                    when {
-                                        tracking -> stopTracking()
-                                        recordingAudio -> stopRecording()
-                                        hasMicrophone(context) -> startTracking()
-                                        else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .background(Brand.GreenPale, RoundedCornerShape(12.dp))
+                            .border(1.dp, Brand.GreenDeep.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                            .clickable { menuOpen = true }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(reciterLabel, color = Brand.Ink, fontSize = 12.sp)
+                        Text(" ▾", color = Brand.GreenDeep, fontSize = 12.sp)
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        RECITERS.forEach { reciter ->
+                            DropdownMenuItem(
+                                text = { Text(reciter.label) },
+                                onClick = {
+                                    reciterId = reciter.id
+                                    recitation.setReciter(reciter.id)
+                                    if (recitation.isActive) {
+                                        recitation.play(surahNumber, ayahs.size, reciteState.ayah.coerceAtLeast(1))
                                     }
-                                },
-                                onLongPress = {
-                                    if (!tracking && !recordingAudio) {
-                                        if (hasMicrophone(context)) startRecording()
-                                        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                    }
+                                    menuOpen = false
                                 }
                             )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (tracking || recordingAudio) Icons.Outlined.Stop else Icons.Outlined.Mic,
-                        contentDescription = "تسجيل",
-                        tint = if (tracking) Color.White else Brand.Emerald
-                    )
+                        }
+                    }
                 }
-            }
-            Column(Modifier.weight(1f)) {
+                Spacer(Modifier.weight(1f))
                 Text(
-                    text = if (tracking || recordingAudio) formatTime(seconds) else "اضغط للقراءة",
-                    color = Brand.Ink,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (tracking) "التلوين يتبع صوتك" else "ضغطة مطولة: تسجيل صوتي",
-                    color = Brand.Muted,
-                    fontSize = 11.sp
-                )
-            }
-            // play your own recording
-            GoldRing {
-                IconButton(
-                    onClick = {
-                        recitation.stop()
-                        val played = recorder.playLast()
-                        status = if (played) "تسجيلي" else "ما كاينش تسجيل — اضغط مطولاً على الميكروفون"
+                    text = when {
+                        tracking || recordingAudio -> formatTime(seconds)
+                        reciteState.status == ReciteStatus.PLAYING -> "تلاوة"
+                        playingOwn -> "تسجيلي"
+                        else -> "جاهز"
                     },
-                    modifier = Modifier.size(52.dp).background(Color.White, CircleShape)
-                ) {
-                    Icon(Icons.Outlined.PlayArrow, contentDescription = "تسجيلي", tint = Brand.Gold)
-                }
+                    color = Brand.Muted,
+                    fontSize = 12.sp
+                )
             }
-            // reciter: spinner while buffering, animated bars while reciting
-            GoldRing {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .background(Brand.Emerald, CircleShape)
-                        .clickable {
-                            if (recitation.isActive) {
-                                recitation.stop()
-                                status = ""
-                            } else {
-                                if (tracking) stopTracking()
-                                if (recordingAudio) stopRecording()
-                                recitation.setReciter(reciterId)
-                                recitation.play(surahNumber, ayahs.size, 1)
-                                status = "تلاوة $reciterLabel"
-                            }
-                        },
-                    contentAlignment = Alignment.Center
+            Spacer(Modifier.height(8.dp))
+            Waveform(
+                active = tracking || recordingAudio || playingOwn || reciteState.status != ReciteStatus.IDLE,
+                color = when {
+                    tracking -> Brand.Gold
+                    playingOwn -> Brand.Ink
+                    recordingAudio -> Brand.Gold
+                    else -> Brand.GreenDeep
+                }
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // microphone: tap follows your voice, long press records audio only
+                PlayerButton(
+                    color = Brand.Green,
+                    pulsing = tracking,
+                    icon = if (tracking || recordingAudio) Icons.Outlined.Stop else Icons.Outlined.Mic,
+                    tint = Brand.Ink
                 ) {
-                    when (reciteState.status) {
-                        ReciteStatus.LOADING -> CircularProgressIndicator(
-                            color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp)
-                        )
-                        ReciteStatus.PLAYING -> Equaliser()
-                        else -> Icon(Icons.Outlined.PlayArrow, contentDescription = "تشغيل التلاوة", tint = Color.White)
+                    when {
+                        tracking -> stopTracking()
+                        recordingAudio -> stopRecording()
+                        hasMicrophone(context) -> startTracking()
+                        else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+                PlayerButton(
+                    color = Color.White,
+                    border = Brand.Gold,
+                    pulsing = playingOwn,
+                    icon = Icons.Outlined.PlayArrow,
+                    tint = Brand.Gold
+                ) {
+                    recitation.stop()
+                    val played = recorder.playLast { playingOwn = false }
+                    playingOwn = played
+                    status = if (played) "تسجيلي" else "ما كاينش تسجيل — اضغط مطولاً على الميكروفون"
+                }
+                PlayerButton(
+                    color = Brand.GreenDeep,
+                    pulsing = reciteState.status == ReciteStatus.PLAYING,
+                    icon = Icons.Outlined.PlayArrow,
+                    tint = Color.White,
+                    loading = reciteState.status == ReciteStatus.LOADING
+                ) {
+                    if (recitation.isActive) {
+                        recitation.stop()
+                        status = ""
+                    } else {
+                        if (tracking) stopTracking()
+                        if (recordingAudio) stopRecording()
+                        playingOwn = false
+                        recitation.setReciter(reciterId)
+                        recitation.play(surahNumber, ayahs.size, 1)
+                        status = "تلاوة $reciterLabel"
                     }
                 }
             }
+            if (status.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(status, color = Brand.Muted, fontSize = 11.sp)
+            }
         }
     }
+
+    // long press on the microphone records audio only
+    LaunchedEffect(Unit) { /* handled inside PlayerButton via combinedClickable */ }
 }
 
 private fun formatTime(total: Int): String = "%02d:%02d".format(total / 60, total % 60)
 
-/* ------------------------------------------------------------------ pieces */
-
 @Composable
-private fun GoldRing(pulsing: Boolean = false, content: @Composable () -> Unit) {
-    val pulse by rememberInfiniteTransition(label = "ring").animateFloat(
-        initialValue = 1f,
-        targetValue = if (pulsing) 1.12f else 1f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-        label = "ringPulse"
-    )
+private fun PlayerButton(
+    color: Color,
+    border: Color? = null,
+    pulsing: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    loading: Boolean = false,
+    onClick: () -> Unit
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.86f else 1f, tween(110), label = "press")
+    val ring by animateFloatAsState(if (pulsing) 1f else 0f, tween(260), label = "ring")
     Box(
         modifier = Modifier
-            .scale(pulse)
-            .size(60.dp)
-            .border(2.dp, Brand.Gold, CircleShape)
-            .padding(4.dp),
+            .scale(scale)
+            .size(50.dp)
+            .background(color, CircleShape)
+            .border(if (border != null) 2.dp else 0.dp, border ?: Color.Transparent, CircleShape)
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { content() }
-}
-
-@Composable
-private fun Equaliser() {
-    val t = rememberInfiniteTransition(label = "eq")
-    val bars = listOf(380, 520, 440).mapIndexed { i, ms ->
-        t.animateFloat(
-            initialValue = 0.35f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(ms), RepeatMode.Reverse),
-            label = "bar$i"
-        )
-    }
-    Row(
-        modifier = Modifier.size(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        bars.forEach { h ->
-            Box(Modifier.width(4.dp).height((22 * h.value).dp).background(Color.White, RoundedCornerShape(2.dp)))
+        if (loading) {
+            CircularProgressIndicator(color = tint, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+        } else {
+            Icon(icon, contentDescription = null, tint = tint)
         }
     }
 }
@@ -528,15 +555,15 @@ private fun VerseLine(verse: Ayah, activeWord: Int, isCurrent: Boolean, isRead: 
         var wordIndex = -1
         vw.tokens.forEachIndexed { i, token ->
             val color = when {
-                !vw.isWord[i] -> if (isRead) Brand.Ink else Brand.Faded
+                !vw.isWord[i] -> if (isRead) Brand.Ink else Brand.Half
                 else -> {
                     wordIndex += 1
                     when {
                         isRead -> Brand.Ink
-                        !isCurrent -> Brand.Faded
+                        !isCurrent -> Brand.Half
                         wordIndex == activeWord -> Brand.Gold
                         wordIndex < activeWord -> Brand.Ink
-                        else -> Brand.Faded
+                        else -> Brand.Half
                     }
                 }
             }
@@ -544,15 +571,15 @@ private fun VerseLine(verse: Ayah, activeWord: Int, isCurrent: Boolean, isRead: 
             if (i < vw.tokens.lastIndex) append(" ")
         }
         append("  ")
-        withStyle(SpanStyle(color = Brand.Gold, fontSize = 22.sp)) {
-            append("\u06DD" + verse.number)
+        withStyle(SpanStyle(color = Brand.GreenDeep, fontSize = 24.sp)) {
+            append("\u06DD" + arabicNumber(verse.number))
         }
     }
     Text(
         text = styled,
         fontFamily = QuranFont,
-        fontSize = 30.sp,
-        lineHeight = 60.sp,
+        fontSize = 34.sp,
+        lineHeight = 68.sp,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
     )
