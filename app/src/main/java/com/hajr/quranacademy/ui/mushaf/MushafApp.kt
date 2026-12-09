@@ -462,7 +462,13 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
                     color = Brand.Green,
                     pulsing = tracking,
                     icon = if (tracking || recordingAudio) Icons.Outlined.Stop else Icons.Outlined.Mic,
-                    tint = Brand.Ink
+                    tint = Brand.Ink,
+                    onLongClick = {
+                        if (!tracking && !recordingAudio) {
+                            if (hasMicrophone(context)) startRecording()
+                            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
                 ) {
                     when {
                         tracking -> stopTracking()
@@ -524,6 +530,7 @@ private fun PlayerButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color,
     loading: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
@@ -536,7 +543,12 @@ private fun PlayerButton(
             .size(50.dp)
             .background(color, CircleShape)
             .border(if (border != null) 2.dp else 0.dp, border ?: Color.Transparent, CircleShape)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
+            .pointerInput(onClick, onLongClick) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { onLongClick?.invoke() }
+                )
+            },
         contentAlignment = Alignment.Center
     ) {
         if (loading) {
