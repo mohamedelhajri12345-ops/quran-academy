@@ -326,6 +326,12 @@ private fun MushafPageScreen(container: AppContainer, surahNumber: Int, onBack: 
         listState.animateScrollToItem((next.number - 1).coerceAtLeast(0))
     }
 
+    LaunchedEffect(reciteState.status) {
+        if (reciteState.status == ReciteStatus.ERROR) {
+            status = "تعذر تشغيل التلاوة، تحقق من اتصالك بالإنترنت"
+        }
+    }
+
     LaunchedEffect(reciteState.ayah, reciteState.status) {
         if (reciteState.status == ReciteStatus.PLAYING && reciteState.ayah > 0) {
             completedVerse = reciteState.ayah - 1

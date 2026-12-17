@@ -33,9 +33,19 @@ object AdIds {
 
 private var adsInitialised = false
 
+/**
+ * Fire OS and other devices without Google Play services cannot run the ads SDK.
+ * Creating an AdView there throws and takes the whole screen down with it, which is
+ * exactly what the store review saw as "app not working".
+ */
+fun adsSupported(context: Context): Boolean = runCatching {
+    context.packageManager.getPackageInfo("com.google.android.gms", 0)
+    true
+}.getOrDefault(false)
+
 /** One-time SDK start-up; safe to call from any screen. */
 fun initAds(context: Context) {
-    if (adsInitialised) return
+    if (adsInitialised || !adsSupported(context)) return
     adsInitialised = true
     runCatching {
         MobileAds.initialize(context) { Log.i("Ads", "AdMob initialised") }
@@ -46,12 +56,22 @@ fun initAds(context: Context) {
 @Composable
 fun BannerSlot(modifier: Modifier = Modifier, height: Int = 50) {
     val context = LocalContext.current
+    if (!adsSupported(context)) {
+        // Reserve the same space so the layout never shifts, but draw nothing.
+        Box(modifier.fillMaxWidth().height(height.dp))
+        return
+    }
     val view = remember {
-        AdView(context).apply {
-            setAdSize(AdSize.BANNER)
-            adUnitId = AdIds.BANNER
-            loadAd(AdRequest.Builder().build())
-        }
+        runCatching {
+            AdView(context).apply {
+                setAdSize(AdSize.BANNER)
+                adUnitId = AdIds.BANNER
+                loadAd(AdRequest.Builder().build())
+            }
+        }.getOrNull()
+    } ?: run {
+        Box(modifier.fillMaxWidth().height(height.dp))
+        return
     }
     DisposableEffect(Unit) {
         onDispose { runCatching { view.destroy() } }
@@ -71,7 +91,7 @@ class InterstitialHolder(private val context: Context) {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     fun preload() {
-        if (ad != null || loading) return
+        if (ad != null || loading || !adsSupported(context)) return
         loading = true
         attempts += 1
         InterstitialAd.load(
@@ -100,7 +120,7 @@ class InterstitialHolder(private val context: Context) {
 
     /** Shows the ad if ready, otherwise calls [onDismissed] immediately. */
     fun showOrContinue(activity: android.app.Activity?, onDismissed: () -> Unit) {
-        val ready = ad
+        val ready = if (adsSupported(context)) ad else null
         if (ready == null || activity == null) {
             onDismissed()
             return
